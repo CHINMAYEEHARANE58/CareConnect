@@ -358,10 +358,18 @@ class _DiscoverTabState extends ConsumerState<DiscoverTab> {
   }
 }
 
-class AppointmentsTab extends ConsumerWidget {
+class AppointmentsTab extends ConsumerStatefulWidget {
   const AppointmentsTab({super.key});
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<AppointmentsTab> createState() => _AppointmentsTabState();
+}
+
+class _AppointmentsTabState extends ConsumerState<AppointmentsTab> {
+  String historyFilter = 'All';
+
+  @override
+  Widget build(BuildContext context) {
+    final ref = this.ref;
     final value = ref.watch(appointmentsProvider);
     return RefreshIndicator(
       onRefresh: () async {
@@ -395,6 +403,9 @@ class AppointmentsTab extends ConsumerWidget {
                     final past = all
                         .where((a) => !upcoming.contains(a))
                         .toList();
+                    final filteredPast = historyFilter == 'All'
+                        ? past
+                        : past.where((a) => a.status == historyFilter).toList();
                     return Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
@@ -411,11 +422,36 @@ class AppointmentsTab extends ConsumerWidget {
                           'History (${past.length})',
                           style: Theme.of(context).textTheme.titleLarge,
                         ),
+                        if (past.isNotEmpty)
+                          Wrap(
+                            spacing: 8,
+                            children: [
+                              for (final filter in [
+                                'All',
+                                'completed',
+                                'cancelled',
+                                'no_show',
+                              ])
+                                ChoiceChip(
+                                  label: Text(
+                                    filter == 'All'
+                                        ? 'All'
+                                        : filter.replaceAll('_', ' '),
+                                  ),
+                                  selected: historyFilter == filter,
+                                  onSelected: (_) =>
+                                      setState(() => historyFilter = filter),
+                                ),
+                            ],
+                          ),
                         if (past.isEmpty)
                           const _Empty(
                             'Your past appointments will appear here.',
                           ),
-                        for (final a in past) _AppointmentCard(a: a, ref: ref),
+                        if (past.isNotEmpty && filteredPast.isEmpty)
+                          const _Empty('No appointments with this status.'),
+                        for (final a in filteredPast)
+                          _AppointmentCard(a: a, ref: ref),
                       ],
                     );
                   },
