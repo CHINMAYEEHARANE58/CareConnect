@@ -118,6 +118,7 @@ class ClinicManagementScreen extends ConsumerStatefulWidget {
 class _ClinicManagementScreenState
     extends ConsumerState<ClinicManagementScreen> {
   int dayOffset = 0;
+  String? selectedDoctorId;
   Future<Map<String, dynamic>>? metrics;
   Future<Map<String, dynamic>> _loadMetrics() async {
     final repo = ref.read(repositoryProvider);
@@ -398,6 +399,9 @@ class _ClinicManagementScreenState
                           ),
                     )
                     .toList();
+                final visibleWeek = selectedDoctorId == null
+                    ? week
+                    : week.where((a) => a.doctorId == selectedDoctorId).toList();
                 final cancelled = all
                     .where((a) => a.status == 'cancelled')
                     .length;
@@ -428,6 +432,28 @@ class _ClinicManagementScreenState
                       'Weekly calendar',
                       style: Theme.of(context).textTheme.titleLarge,
                     ),
+                    if (admin && providers.length > 1) ...[
+                      const SizedBox(height: 8),
+                      DropdownButtonFormField<String?>(
+                        initialValue: selectedDoctorId,
+                        decoration: const InputDecoration(
+                          labelText: 'Filter by doctor',
+                        ),
+                        items: [
+                          const DropdownMenuItem<String?>(
+                            value: null,
+                            child: Text('All doctors'),
+                          ),
+                          for (final provider in providers)
+                            DropdownMenuItem<String?>(
+                              value: provider.id,
+                              child: Text(provider.name),
+                            ),
+                        ],
+                        onChanged: (doctorId) =>
+                            setState(() => selectedDoctorId = doctorId),
+                      ),
+                    ],
                     SizedBox(
                       height: 48,
                       child: ListView.builder(
@@ -446,7 +472,7 @@ class _ClinicManagementScreenState
                         },
                       ),
                     ),
-                    if (week
+                    if (visibleWeek
                         .where(
                           (a) => DateUtils.isSameDay(
                             a.startsAt,
@@ -458,7 +484,7 @@ class _ClinicManagementScreenState
                         padding: EdgeInsets.all(20),
                         child: Text('No scheduled appointments.'),
                       ),
-                    for (final a in week.where(
+                    for (final a in visibleWeek.where(
                       (a) => DateUtils.isSameDay(
                         a.startsAt,
                         DateTime.now().add(Duration(days: dayOffset)),
